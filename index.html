@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NC Mendoza Beauty Lounge - Service Log</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+
+<body>
+  <div class="container">
+    <header class="top-bar">
+      <div>
+        <h1>NC Mendoza Beauty Lounge</h1>
+        <p>Service & Payment Tracker</p>
+      </div>
+
+      <nav class="nav-tabs">
+        <button type="button" id="showFormBtn" class="nav-btn active">Log Service</button>
+        <button type="button" id="showLogsBtn" class="nav-btn">View Logs</button>
+      </nav>
+    </header>
+
+    <!-- VIEW 1: SERVICE LOGGING FORM -->
+    <section id="formView">
+      <form id="serviceForm">
+        <div class="form-row">
+          <div class="form-group">
+            <label for="serviceCategory">Service Category *</label>
+            <select id="serviceCategory" required>
+              <option value="">Select Category</option>
+              <option value="Nails">Nail Care (Mani/Pedi)</option>
+              <option value="Hair">Hair Care & Styling</option>
+              <option value="Lashes & Brows">Lashes & Brows</option>
+              <option value="Facial & Skin">Facial & Skin Care</option>
+              <option value="Waxing">Waxing & Threading</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="specificService">Specific Service *</label>
+            <select id="specificService" required disabled>
+              <option value="">Select Category First</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Hidden unless "Other (Custom Service)" is chosen -->
+        <div class="form-group hidden" id="customServiceGroup">
+          <label for="customServiceInput">Custom Service Name *</label>
+          <input type="text" id="customServiceInput" placeholder="Enter custom service name" />
+        </div>
+
+        <div class="form-row">
+          <div class="form-group">
+            <label for="attendant">Attendant / Stylist *</label>
+            <select id="attendant" required>
+              <option value="">Select Staff</option>
+              <option value="Aiza">Aiza</option>
+              <option value="Jhean">Jhean</option>
+              <option value="Jam">Jam</option>
+              <option value="Dimi">Dimi</option>
+            </select>
+          </div>
+
+          <div class="form-group">
+            <label for="amount">Amount (₱) *</label>
+            <input type="number" id="amount" step="0.01" min="0" required placeholder="0.00" />
+          </div>
+        </div>
+
+        <button type="submit" id="submitBtn" class="btn-primary">Log Service (Unpaid)</button>
+        <div id="statusMessage" class="status-msg"></div>
+      </form>
+    </section>
+
+    <!-- VIEW 2: SEPARATE LOGS TABLE VIEW -->
+    <section id="logsView" class="hidden">
+      <div class="logs-toolbar">
+        <h2>Service Logs</h2>
+        <div class="toolbar-controls">
+          <select id="filterDateScope">
+            <option value="TODAY" selected>Today Only</option>
+            <option value="ALL">All Dates</option>
+          </select>
+          <select id="filterStatus">
+            <option value="ALL" selected>All Status</option>
+            <option value="Unpaid">Unpaid Only</option>
+            <option value="Paid">Paid Only</option>
+          </select>
+          <button type="button" id="refreshLogsBtn" class="btn-small">Refresh</button>
+        </div>
+      </div>
+
+      <!-- SUMMARY CARDS -->
+      <div class="logs-summary">
+        <div class="summary-card">
+          <span>Paid Total</span>
+          <strong id="paidTotalDisplay" class="text-paid">₱0.00</strong>
+        </div>
+        <div class="summary-card">
+          <span>Unpaid Total</span>
+          <strong id="unpaidTotalDisplay" class="text-unpaid">₱0.00</strong>
+        </div>
+        <div class="summary-card summary-overall">
+          <span>Overall Total</span>
+          <strong id="overallTotalDisplay">₱0.00</strong>
+        </div>
+      </div>
+
+      <div id="logsLoader" class="loader hidden">Loading logs from Google Sheet...</div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Time</th>
+              <th>Category</th>
+              <th>Service</th>
+              <th>Staff</th>
+              <th>Amount</th>
+              <th>Status</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="logsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+
+</html>
