@@ -2,8 +2,8 @@ const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyBMJS8biNW4-mj-N5G4
 
 const SERVICE_CATALOG = {
   "Nails": [
-    { name: "Classic Manicure", price: 150 },
-    { name: "Classic Pedicure", price: 180 },
+    { name: "Manicure", price: 150 },
+    { name: "Pedicure", price: 150 },
     { name: "Gel Manicure", price: 450 },
     { name: "Gel Pedicure", price: 500 },
     { name: "Soft Gel Extensions", price: 850 },
@@ -39,6 +39,12 @@ const SERVICE_CATALOG = {
   ]
 };
 
+const COMMISSION_RATE = 0.40;
+const COMMISSION_STAFF = ["Aiza", "Jam", "Jhean"];
+const FIXED_SALARY_STAFF = {
+  Jemrey: 450
+};
+
 // View Switching Elements
 const showFormBtn = document.getElementById("showFormBtn");
 const showLogsBtn = document.getElementById("showLogsBtn");
@@ -58,21 +64,75 @@ const statusMsg = document.getElementById("statusMessage");
 // Logs View Elements
 const refreshLogsBtn = document.getElementById("refreshLogsBtn");
 const filterDateScope = document.getElementById("filterDateScope");
+const specificDateInput = document.getElementById("specificDateInput");
 const filterStatus = document.getElementById("filterStatus");
+const activeDateBanner = document.getElementById("activeDateBanner");
 const logsTableBody = document.getElementById("logsTableBody");
 const logsLoader = document.getElementById("logsLoader");
 
 // Total Display Elements
 const paidTotalDisplay = document.getElementById("paidTotalDisplay");
 const unpaidTotalDisplay = document.getElementById("unpaidTotalDisplay");
+const cashTotalDisplay = document.getElementById("cashTotalDisplay");
+const gcashTotalDisplay = document.getElementById("gcashTotalDisplay");
 const overallTotalDisplay = document.getElementById("overallTotalDisplay");
 
+// Commission & Fixed Salary Display Elements
+const commissionElements = {
+  Aiza: {
+    commission: document.getElementById("aizaCommissionDisplay"),
+    sales: document.getElementById("aizaSalesSubtext")
+  },
+  Jam: {
+    commission: document.getElementById("jamCommissionDisplay"),
+    sales: document.getElementById("jamSalesSubtext")
+  },
+  Jhean: {
+    commission: document.getElementById("jheanCommissionDisplay"),
+    sales: document.getElementById("jheanSalesSubtext")
+  }
+};
+const jemreySalaryDisplay = document.getElementById("jemreySalaryDisplay");
+const jemreySalesSubtext = document.getElementById("jemreySalesSubtext");
+const totalStaffSalaryDisplay = document.getElementById("totalStaffSalaryDisplay");
+const totalStaffSalesSubtext = document.getElementById("totalStaffSalesSubtext");
+
+// Payment Modal Elements
+const paymentModal = document.getElementById("paymentModal");
+const paymentModalDetails = document.getElementById("paymentModalDetails");
+const paymentMethodSelect = document.getElementById("paymentMethodSelect");
+const cancelPaymentBtn = document.getElementById("cancelPaymentBtn");
+const confirmPaymentBtn = document.getElementById("confirmPaymentBtn");
+
 let cachedLogs = [];
+let pendingPayment = null;
 
 function formatPeso(value) {
   return "₱" + Number(value || 0).toLocaleString("en-PH", {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2
+  });
+}
+
+function getLocalDateKey(dateInput) {
+  const d = new Date(dateInput);
+  if (Number.isNaN(d.getTime())) return "";
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function formatReadableDateFromKey(dateKey) {
+  if (!dateKey) return "Select a Date";
+  const [year, month, day] = dateKey.split("-").map(Number);
+  const d = new Date(year, month - 1, day);
+  if (Number.isNaN(d.getTime())) return dateKey;
+  return d.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric"
   });
 }
 
@@ -127,15 +187,6 @@ specificServiceSelect.addEventListener("change", () => {
   }
 });
 
-function getLocalDateKey(dateInput) {
-  const d = new Date(dateInput);
-  if (Number.isNaN(d.getTime())) return "";
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, "0");
-  const day = String(d.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 function switchToFormView() {
   formView.classList.remove("hidden");
   logsView.classList.add("hidden");
@@ -150,13 +201,27 @@ function switchToLogsView() {
   showFormBtn.classList.remove("active");
 
   filterDateScope.value = "TODAY";
+  specificDateInput.classList.add("hidden");
   fetchLogsFromSheet();
 }
 
+// Show/hide date picker when "Specific Date" is selected
+filterDateScope.addEventListener("change", () => {
+  if (filterDateScope.value === "CUSTOM") {
+    specificDateInput.classList.remove("hidden");
+    if (!specificDateInput.value) {
+      specificDateInput.value = getLocalDateKey(new Date());
+    }
+  } else {
+    specificDateInput.classList.add("hidden");
+  }
+  renderLogsTable();
+});
+
+specificDateInput.addEventListener("change", renderLogsTable);
 showFormBtn.addEventListener("click", switchToFormView);
 showLogsBtn.addEventListener("click", switchToLogsView);
 refreshLogsBtn.addEventListener("click", fetchLogsFromSheet);
-filterDateScope.addEventListener("change", renderLogsTable);
 filterStatus.addEventListener("change", renderLogsTable);
 
 // 1. Log New Unpaid Service
@@ -231,40 +296,110 @@ async function fetchLogsFromSheet() {
   }
 }
 
-// 3. Render Filtered Table & Calculate Totals
+// 3. Render Filtered Table & Calculate Totals + Commissions + Fixed Salary
 function renderLogsTable() {
   const selectedScope = filterDateScope.value;
   const selectedStatus = filterStatus.value;
   const todayKey = getLocalDateKey(new Date());
+  const customDateKey = specificDateInput.value; // Format: YYYY-MM-DD
+
+  // Update the date banner shown above summary cards & table
+  if (selectedScope === "TODAY") {
+    activeDateBanner.textContent = `Date: ${formatReadableDateFromKey(todayKey)} (Today)`;
+  } else if (selectedScope === "CUSTOM") {
+    activeDateBanner.textContent = `Date: ${formatReadableDateFromKey(customDateKey)}`;
+  } else {
+    activeDateBanner.textContent = "Date: All Dates";
+  }
+
   logsTableBody.innerHTML = "";
 
-  // Filter by selected date range first so Paid & Unpaid totals stay accurate for that period
   const dateFiltered = cachedLogs.filter((item) => {
-    return selectedScope === "ALL" || getLocalDateKey(item.timestamp) === todayKey;
+    const itemDateKey = getLocalDateKey(item.timestamp);
+    if (selectedScope === "ALL") return true;
+    if (selectedScope === "TODAY") return itemDateKey === todayKey;
+    if (selectedScope === "CUSTOM") return itemDateKey === customDateKey;
+    return true;
   });
+
+  dateFiltered.sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
 
   let paidSum = 0;
   let unpaidSum = 0;
+  let cashSum = 0;
+  let gcashSum = 0;
+
+  const staffSales = {
+    Aiza: 0,
+    Jam: 0,
+    Jhean: 0,
+    Jemrey: 0
+  };
 
   dateFiltered.forEach((item) => {
     const amt = parseFloat(item.amount) || 0;
+    const method = String(item.paymentMethod || "").trim().toLowerCase();
+    const staffName = String(item.attendant || "").trim();
+
     if (item.status === "Paid") {
       paidSum += amt;
+      if (method === "cash") {
+        cashSum += amt;
+      } else if (method === "gcash") {
+        gcashSum += amt;
+      }
     } else {
       unpaidSum += amt;
+    }
+
+    if (Object.prototype.hasOwnProperty.call(staffSales, staffName)) {
+      staffSales[staffName] += amt;
     }
   });
 
   paidTotalDisplay.textContent = formatPeso(paidSum);
   unpaidTotalDisplay.textContent = formatPeso(unpaidSum);
+  cashTotalDisplay.textContent = formatPeso(cashSum);
+  gcashTotalDisplay.textContent = formatPeso(gcashSum);
   overallTotalDisplay.textContent = formatPeso(paidSum + unpaidSum);
+
+  // Update 40% commission cards for Aiza, Jam, and Jhean + total salary including Jemrey's fixed ₱450.00
+  let combinedCommissionSales = 0;
+  let totalCommissions = 0;
+
+  COMMISSION_STAFF.forEach((staffName) => {
+    const totalSales = staffSales[staffName] || 0;
+    const commission = totalSales * COMMISSION_RATE;
+    combinedCommissionSales += totalSales;
+    totalCommissions += commission;
+
+    commissionElements[staffName].commission.textContent = formatPeso(commission);
+    commissionElements[staffName].sales.textContent = `Sales: ${formatPeso(totalSales)}`;
+  });
+
+  const jemreyFixedSalary = FIXED_SALARY_STAFF.Jemrey || 0;
+  const totalStaffSalary = totalCommissions + jemreyFixedSalary;
+
+  if (jemreySalaryDisplay) {
+    jemreySalaryDisplay.textContent = formatPeso(jemreyFixedSalary);
+  }
+  if (jemreySalesSubtext) {
+    jemreySalesSubtext.textContent = `Fixed Salary • Sales: ${formatPeso(staffSales.Jemrey)}`;
+  }
+
+  if (totalStaffSalaryDisplay) {
+    totalStaffSalaryDisplay.textContent = formatPeso(totalStaffSalary);
+  }
+  if (totalStaffSalesSubtext) {
+    totalStaffSalesSubtext.textContent = `40% (${formatPeso(totalCommissions)}) + ${formatPeso(jemreyFixedSalary)} Fixed`;
+  }
 
   const filtered = dateFiltered.filter((item) => {
     return selectedStatus === "ALL" || item.status === selectedStatus;
   });
 
   if (filtered.length === 0) {
-    logsTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#777;">No records found for this filter.</td></tr>`;
+    logsTableBody.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#777;">No records found for this date/filter.</td></tr>`;
     return;
   }
 
@@ -288,7 +423,7 @@ function renderLogsTable() {
       </td>
       <td>
         ${isUnpaid
-        ? `<button type="button" class="btn-pay" onclick="markAsPaid('${log.logId}', this)">Mark as Paid</button>`
+        ? `<button type="button" class="btn-pay" onclick="openPaymentModal('${log.logId}', '${escapeJsString(log.specificService)}', '${formatPeso(log.amount)}', this)">Mark as Paid</button>`
         : "✓"
       }
       </td>
@@ -297,11 +432,41 @@ function renderLogsTable() {
   });
 }
 
-// 4. Mark Unpaid Row as Paid in Google Sheets
-async function markAsPaid(logId, btnElement) {
-  const method = prompt("Enter Payment Method (Cash, GCash, Maya, Card):", "Cash");
-  if (!method) return;
+function escapeJsString(str) {
+  return String(str || "").replace(/\\/g, "\\\\").replace(/'/g, "\\'");
+}
 
+// 4. Open Dropdown Payment Modal & Mark Row as Paid
+function openPaymentModal(logId, serviceName, formattedAmount, btnElement) {
+  pendingPayment = { logId, btnElement };
+  paymentModalDetails.textContent = `${serviceName} — ${formattedAmount}`;
+  paymentMethodSelect.value = "Cash";
+  confirmPaymentBtn.disabled = false;
+  confirmPaymentBtn.textContent = "Confirm Paid";
+  paymentModal.classList.remove("hidden");
+}
+
+function closePaymentModal() {
+  paymentModal.classList.add("hidden");
+  pendingPayment = null;
+}
+
+cancelPaymentBtn.addEventListener("click", closePaymentModal);
+
+paymentModal.addEventListener("click", (e) => {
+  if (e.target === paymentModal) {
+    closePaymentModal();
+  }
+});
+
+confirmPaymentBtn.addEventListener("click", async () => {
+  if (!pendingPayment) return;
+
+  const { logId, btnElement } = pendingPayment;
+  const method = paymentMethodSelect.value;
+
+  confirmPaymentBtn.disabled = true;
+  confirmPaymentBtn.textContent = "Updating...";
   btnElement.disabled = true;
   btnElement.textContent = "Updating...";
 
@@ -313,15 +478,18 @@ async function markAsPaid(logId, btnElement) {
       body: JSON.stringify({
         action: "markPaid",
         logId: logId,
-        paymentMethod: method.trim()
+        paymentMethod: method
       })
     });
 
+    closePaymentModal();
     setTimeout(fetchLogsFromSheet, 800);
   } catch (error) {
     console.error(error);
     alert("Error updating payment status.");
     btnElement.disabled = false;
     btnElement.textContent = "Mark as Paid";
+    confirmPaymentBtn.disabled = false;
+    confirmPaymentBtn.textContent = "Confirm Paid";
   }
-}
+});
