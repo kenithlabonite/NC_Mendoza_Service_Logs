@@ -4,21 +4,22 @@ const SERVICE_CATALOG = {
   "Nails": [
     { name: "Manicure", price: 150 },
     { name: "Pedicure", price: 150 },
+    { name: "Manicure & Pedicure", price: 300 },
     { name: "Gel Manicure", price: 450 },
     { name: "Gel Pedicure", price: 500 },
     { name: "Soft Gel Extensions", price: 850 },
     { name: "Foot Spa with Pedicure", price: 400 }
   ],
   "Hair": [
-    { name: "Haircut & Blowdry", price: 200 },
-    { name: "Hair Color (Full)", price: 1200 },
+    { name: "Haircut", price: 150 },
+    { name: "Hair Color (Full)", price: 1000 },
     { name: "Root Touch-up", price: 800 },
     { name: "Hair Rebond", price: 1800 },
     { name: "Brazilian Blowout / Keratin", price: 1500 },
     { name: "Hair Spa / Hot Oil", price: 450 }
   ],
   "Lashes & Brows": [
-    { name: "Classic Eyelash Extensions", price: 650 },
+    { name: "Classic Eyelash Extensions", price: 550 },
     { name: "Hybrid / Volume Lashes", price: 950 },
     { name: "Lash Lift & Tint", price: 550 },
     { name: "Eyebrow Threading / Shaping", price: 150 },
